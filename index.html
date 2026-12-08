@@ -112,6 +112,7 @@ a.btn{display:flex;align-items:center;justify-content:center;text-decoration:non
 .pair .pc{flex-basis:100%}.pair .pf{flex-basis:100%;display:flex;gap:8px}.pair .pf input{flex:1;min-height:44px;text-transform:uppercase}.pair .pf .btn{min-height:44px}
 .lnk{border:0;background:none;color:var(--tq);font:500 15px Rubik,sans-serif;cursor:pointer;min-height:36px;padding:0 4px}
 .btn.fwd{width:100%;margin-top:12px}.saved{margin-top:8px;text-align:center}
+.buyer .tabs,.buyer #pairCard,.buyer #back,.buyer #fwd,.buyer .saved,.buyer #vWrite{display:none!important}
 .hidden{display:none!important}
 </style></head>
 <body>
@@ -173,6 +174,7 @@ if(TWA){try{TWA.ready();TWA.expand();document.documentElement.dataset.theme=TWA.
 const haptic=t=>{try{TWA&&TWA.HapticFeedback&&(t?TWA.HapticFeedback.notificationOccurred(t):TWA.HapticFeedback.selectionChanged())}catch(e){}};
 document.addEventListener('click',e=>{const a=e.target.closest('a[href]');if(!a||!TWA||a.href.startsWith(location.origin))return;e.preventDefault();
   try{/^https:\/\/t\.me\//.test(a.href)?TWA.openTelegramLink(a.href):TWA.openLink(a.href)}catch(x){location.href=a.href}},true);
+const BUYER=new URLSearchParams(location.search).get('b')==='1';
 const UNITS=['шт','кг','г','л','уп','бут','пучок','рулон'];
 const D=Object.fromEntries(DEPTS.map((d,i)=>[d.k,{...d,i}]));
 const $=id=>document.getElementById(id);
@@ -266,7 +268,7 @@ function groups(items){return DEPTS.map(d=>({d,items:items.filter(i=>i.d===d.k).
 let shareData=null;
 function openShare(){const items=dItems();if(!items.length)return;draft.note=$('iNote').value.trim();saveDraft();shareList(items,draft.note,Date.now(),false)}
 function shareList(items,note,t,fwd){
-  const base=location.origin+location.pathname;const url=base+'?l='+encodeList(items,note,t);
+  const base=location.origin+location.pathname;const url=base+(fwd?'?b=1&l=':'?l=')+encodeList(items,note,t);
   const lines=['Список на базар — '+fmtD(t),''];
   for(const g of groups(items)){lines.push(g.d.n.toUpperCase());for(const i of g.items)lines.push('• '+i.n+' — '+num(i.q)+' '+i.u);lines.push('')}
   if(note)lines.push('Комментарий: '+note,'');
@@ -294,10 +296,11 @@ $('sCopy').onclick=async()=>{try{await navigator.clipboard.writeText(shareData.t
 function receive(){let code=new URLSearchParams(location.search).get('l');
   if(!code){const m=location.hash.match(/[#&]l=([A-Za-z0-9_-]+)/);if(m)code=m[1]}
   if(!code&&TWA&&TWA.initDataUnsafe&&TWA.initDataUnsafe.start_param)code=TWA.initDataUnsafe.start_param;
-  if(!code||!/^[A-Za-z0-9_-]+$/.test(code))return false;const L=decodeList(code);if(!TWA)history.replaceState(null,'',location.pathname);
+  if(!code||!/^[A-Za-z0-9_-]+$/.test(code))return false;const L=decodeList(code);if(!TWA&&!BUYER)history.replaceState(null,'',location.pathname);
   if(!L||!L.items.length){status('Ссылка на список повреждена — попроси отправить ещё раз.',6000);return false}
   const old=recv.find(x=>x.id===L.id);if(!old){recv.unshift(L);saveRecv()}openId=L.id;return true}
 function renderBuy(){const v=$('vBuy');const cur=openId&&recv.find(x=>x.id===openId);
+  if(!cur&&BUYER){dockHide();v.innerHTML=`<div class="empty">Ссылка на список не открылась.<br>Попроси прислать её ещё раз.</div>`;return}
   if(!cur){dockHide();v.innerHTML=recv.length?`<div class="lbl">Присланные списки</div><div class="card" style="padding:0 4px">`+recv.map(l=>{const n=l.items.length,dn=Object.keys(l.done).length;
       return `<div class="hist" data-open="${esc(l.id)}"><b>${esc(fmtD(l.t))}</b><span class="meta">${n} поз.</span><span class="pill ${dn>=n?'done':'sent'}">${dn>=n?'куплено':dn+' из '+n}</span></div>`}).join('')+'</div>'
      :`<div class="empty">Здесь появится список, когда жена его пришлёт.<br>Открой ссылку из её сообщения в Telegram или WhatsApp.</div>`;return}
@@ -348,7 +351,8 @@ function renderPair(){const el=$('pairCard');const f=BZ.fam;
   $('pgo').onclick=async()=>{const b=$('pgo');b.disabled=true;b.textContent='Отправляю…';const r=await BZ.invite($('pcode').value);
     b.disabled=false;b.textContent='Подключить';if(r.ok){status('Приглашение отправлено ✓ Как только пара нажмёт «Подключиться», всё заработает',6000);renderPair();dock()}else status(r.err,6000)}}
 BZ.load().then(()=>{renderPair();dock();if(BZ.justPaired){status('Пара подключена ✓ '+BZ.fam.name,5000);haptic('success')}});
-setTab(receive()?'buy':(dItems().length||!recv.length?'write':'write'));
+if(BUYER){document.body.classList.add('buyer');document.title='Список на базар';receive();setTab('buy')}
+else setTab(receive()?'buy':'write');
 
 }
 </script>
