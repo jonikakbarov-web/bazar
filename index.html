@@ -113,6 +113,11 @@ a.btn{display:flex;align-items:center;justify-content:center;text-decoration:non
 .lnk{border:0;background:none;color:var(--tq);font:500 15px Rubik,sans-serif;cursor:pointer;min-height:36px;padding:0 4px}
 .btn.fwd{width:100%;margin-top:12px}.saved{margin-top:8px;text-align:center}
 .buyer .tabs,.buyer #pairCard,.buyer #back,.buyer #fwd,.buyer .saved,.buyer #vWrite{display:none!important}
+.del{border:0;background:none;color:var(--mute);font:500 20px Rubik,sans-serif;min-width:40px;min-height:40px;border-radius:10px;cursor:pointer;flex:none}
+.del.sure{background:var(--red);color:#fff;font-size:14px;padding:0 10px}
+.btn.danger{width:100%;margin-top:10px;background:none;border:1px solid var(--line);color:var(--red)}
+.btn.danger.sure{background:var(--red);color:#fff;border-color:var(--red)}
+.buyer .btn.danger,.buyer .del{display:none!important}
 .hidden{display:none!important}
 </style></head>
 <body>
@@ -302,7 +307,7 @@ function receive(){let code=new URLSearchParams(location.search).get('l');
 function renderBuy(){const v=$('vBuy');const cur=openId&&recv.find(x=>x.id===openId);
   if(!cur&&BUYER){dockHide();v.innerHTML=`<div class="empty">Ссылка на список не открылась.<br>Попроси прислать её ещё раз.</div>`;return}
   if(!cur){dockHide();v.innerHTML=recv.length?`<div class="lbl">Присланные списки</div><div class="card" style="padding:0 4px">`+recv.map(l=>{const n=l.items.length,dn=Object.keys(l.done).length;
-      return `<div class="hist" data-open="${esc(l.id)}"><b>${esc(fmtD(l.t))}</b><span class="meta">${n} поз.</span><span class="pill ${dn>=n?'done':'sent'}">${dn>=n?'куплено':dn+' из '+n}</span></div>`}).join('')+'</div>'
+      return `<div class="hist" data-open="${esc(l.id)}"><b>${esc(fmtD(l.t))}</b><span class="meta">${n} поз.</span><span class="pill ${dn>=n?'done':'sent'}">${dn>=n?'куплено':dn+' из '+n}</span><button class="del" data-del="${esc(l.id)}" type="button" aria-label="Удалить список">×</button></div>`}).join('')+'</div>'
      :`<div class="empty">Здесь появится список, когда жена его пришлёт.<br>Открой ссылку из её сообщения в Telegram или WhatsApp.</div>`;return}
   const it=cur.items.map((x,i)=>({...x,i,done:!!cur.done[i]}));const dn=it.filter(x=>x.done).length;const pct=Math.round(dn/it.length*100);
   const shown=hideDone?it.filter(x=>!x.done):it;
@@ -312,7 +317,8 @@ function renderBuy(){const v=$('vBuy');const cur=openId&&recv.find(x=>x.id===ope
     <div class="prog"><b style="width:${pct}%"></b></div>${cur.note?`<div class="note">${esc(cur.note)}</div>`:''}
     <label class="toggle"><input type="checkbox" id="hide" ${hideDone?'checked':''}> Скрыть купленное</label>
     <button class="btn ghost fwd" id="fwd" type="button">${dn&&dn<it.length?'Переслать закупщику оставшееся ('+(it.length-dn)+')':'Переслать закупщику'}</button>
-    <div class="meta saved">Список сохранён в «Покупаю» на этом телефоне</div></div>
+    <div class="meta saved">Список сохранён в «Покупаю» на этом телефоне</div>
+    <button class="btn danger" data-del="${esc(cur.id)}" type="button">Удалить этот список</button></div>
    <div class="buy">${shown.length?DEPTS.map(d=>{const g=shown.filter(x=>x.d===d.k);if(!g.length)return'';const all=it.filter(x=>x.d===d.k);
      return `<div class="group"><div class="gh"><i style="background:${d.c}"></i>${d.n}<span>${all.filter(x=>x.done).length}/${all.length}</span></div>`+
       g.map(x=>`<div class="row ${x.done?'done':''}" style="border-left-color:${d.c}" data-t="${x.i}" role="checkbox" aria-checked="${x.done}" tabindex="0"><span class="box"></span><div class="nm">${esc(x.n)}</div><div class="q">${esc(num(x.q)+' '+x.u)}</div></div>`).join('')+'</div>'}).join('')
@@ -327,7 +333,11 @@ function renderBuy(){const v=$('vBuy');const cur=openId&&recv.find(x=>x.id===ope
   const rp=$('rep');if(rp)rp.onclick=async()=>{rp.disabled=true;rp.textContent='Отправляю…';const ok=await tgSend(TG.partner,'<b>'+esc(BZ.me?BZ.me.name:'')+'</b>: '+esc(msg));rp.disabled=false;rp.textContent=ok?'Отправлено ✓':'Не ушло — ещё раз'}}
 function toggle(el){const cur=recv.find(x=>x.id===openId);if(!cur)return;const i=el.dataset.t;cur.done[i]?delete cur.done[i]:cur.done[i]=1;saveRecv();haptic();
   const y=window.scrollY;renderBuy();window.scrollTo(0,y);try{navigator.vibrate&&navigator.vibrate(15)}catch(e){}}
-$('vBuy').onclick=e=>{const o=e.target.closest('[data-open]');if(o){openId=o.dataset.open;renderBuy();window.scrollTo(0,0);return}const r=e.target.closest('[data-t]');if(r)toggle(r)};
+function delList(btn){const id=btn.dataset.del;
+  if(!btn.dataset.sure){btn.dataset.sure=1;const was=btn.textContent;btn.textContent=btn.classList.contains('del')?'Удалить?':'Точно удалить? Нажми ещё раз';btn.classList.add('sure');
+    setTimeout(()=>{if(btn.isConnected){delete btn.dataset.sure;btn.textContent=was;btn.classList.remove('sure')}},3000);return}
+  recv=recv.filter(x=>x.id!==id);saveRecv();if(openId===id)openId=null;haptic('success');renderBuy();window.scrollTo(0,0);status('Список удалён',2500)}
+$('vBuy').onclick=e=>{const dl=e.target.closest('[data-del]');if(dl){e.stopPropagation();delList(dl);return}const o=e.target.closest('[data-open]');if(o){openId=o.dataset.open;renderBuy();window.scrollTo(0,0);return}const r=e.target.closest('[data-t]');if(r)toggle(r)};
 $('vBuy').onkeydown=e=>{const r=e.target.closest('[data-t]');if(r&&(e.key===' '||e.key==='Enter')){e.preventDefault();toggle(r)}};
 
 /* ---------- общее ---------- */
