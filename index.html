@@ -174,7 +174,7 @@ if(TWA){try{TWA.ready();TWA.expand();document.documentElement.dataset.theme=TWA.
 const haptic=t=>{try{TWA&&TWA.HapticFeedback&&(t?TWA.HapticFeedback.notificationOccurred(t):TWA.HapticFeedback.selectionChanged())}catch(e){}};
 document.addEventListener('click',e=>{const a=e.target.closest('a[href]');if(!a||!TWA||a.href.startsWith(location.origin))return;e.preventDefault();
   try{/^https:\/\/t\.me\//.test(a.href)?TWA.openTelegramLink(a.href):TWA.openLink(a.href)}catch(x){location.href=a.href}},true);
-const BUYER=new URLSearchParams(location.search).get('b')==='1';
+const BUYER=(()=>{const q=new URLSearchParams(location.search);return q.get('b')==='1'||(!TWA&&(q.has('l')||/[#&]l=/.test(location.hash)))})();
 const UNITS=['шт','кг','г','л','уп','бут','пучок','рулон'];
 const D=Object.fromEntries(DEPTS.map((d,i)=>[d.k,{...d,i}]));
 const $=id=>document.getElementById(id);
