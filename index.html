@@ -111,6 +111,7 @@ a.btn{display:flex;align-items:center;justify-content:center;text-decoration:non
 .pair>span{flex:1}.pair .pt{flex-basis:100%}.pair .pt b{display:block}.pair .pt span{color:var(--mute);font-size:14px}
 .pair .pc{flex-basis:100%}.pair .pf{flex-basis:100%;display:flex;gap:8px}.pair .pf input{flex:1;min-height:44px;text-transform:uppercase}.pair .pf .btn{min-height:44px}
 .lnk{border:0;background:none;color:var(--tq);font:500 15px Rubik,sans-serif;cursor:pointer;min-height:36px;padding:0 4px}
+.btn.fwd{width:100%;margin-top:12px}.saved{margin-top:8px;text-align:center}
 .hidden{display:none!important}
 </style></head>
 <body>
@@ -137,7 +138,7 @@ a.btn{display:flex;align-items:center;justify-content:center;text-decoration:non
 </div>
 <div class="dock" id="dock"><div class="in" id="dockIn"></div></div>
 <div class="sheetbg hidden" id="share"><div class="pop">
-  <b class="ttl">Отправить список</b>
+  <b class="ttl" id="shareTtl">Отправить список</b>
   <p class="meta" id="shareInfo"></p>
   <button class="btn" id="sBot" type="button">Отправить в Telegram</button>
   <a class="btn tg" id="sTg" target="_blank" rel="noopener">Telegram (выбрать чат)</a>
@@ -191,7 +192,7 @@ let custom=LS.get('bz-cat',[]).filter(c=>c&&D[c.d]&&c.n);            // своё
 let draft=LS.get('bz-draft',{items:{},note:''});if(!draft.items)draft={items:{},note:''};
 let recv=LS.get('bz-recv',[]);                                         // полученные списки
 let tab='write',openId=null,query='',hideDone=LS.get('bz-hide',false);
-const saveDraft=()=>LS.set('bz-draft',draft),saveRecv=()=>LS.set('bz-recv',recv.slice(0,15));
+const saveDraft=()=>LS.set('bz-draft',draft),saveRecv=()=>LS.set('bz-recv',recv.slice(0,40));
 
 /* ---------- кодирование списка в ссылку ---------- */
 const b64=s=>btoa(String.fromCharCode(...new TextEncoder().encode(s))).replace(/\+/g,'-').replace(/\//g,'_').replace(/=+$/,'');
@@ -263,16 +264,18 @@ $('iSearch').oninput=()=>{query=$('iSearch').value.trim().toLowerCase();renderWr
 /* ---------- отправка ---------- */
 function groups(items){return DEPTS.map(d=>({d,items:items.filter(i=>i.d===d.k).sort((a,b)=>(a.at||0)-(b.at||0))})).filter(g=>g.items.length)}
 let shareData=null;
-function openShare(){const items=dItems();if(!items.length)return;const t=Date.now();draft.note=$('iNote').value.trim();saveDraft();
-  const base=location.origin+location.pathname;const url=base+'?l='+encodeList(items,draft.note,t);
+function openShare(){const items=dItems();if(!items.length)return;draft.note=$('iNote').value.trim();saveDraft();shareList(items,draft.note,Date.now(),false)}
+function shareList(items,note,t,fwd){
+  const base=location.origin+location.pathname;const url=base+'?l='+encodeList(items,note,t);
   const lines=['Список на базар — '+fmtD(t),''];
   for(const g of groups(items)){lines.push(g.d.n.toUpperCase());for(const i of g.items)lines.push('• '+i.n+' — '+num(i.q)+' '+i.u);lines.push('')}
-  if(draft.note)lines.push('Комментарий: '+draft.note,'');
+  if(note)lines.push('Комментарий: '+note,'');
   const text=lines.join('\n')+'Открыть с галочками:';
   const hl=['<b>Список на базар</b> — '+esc(fmtD(t)),''];for(const g of groups(items)){hl.push('<b>'+esc(g.d.n)+'</b>');for(const i of g.items)hl.push('• '+esc(i.n)+' — '+esc(num(i.q)+' '+i.u));hl.push('')}
-  if(draft.note)hl.push('<i>'+esc(draft.note)+'</i>','');
-  shareData={text,url,html:hl.join('\n').trim(),count:items.length};$('sBot').classList.toggle('hidden',!TG.partner);$('sBot').disabled=false;$('sBot').textContent='Отправить '+(TG.pname||'паре')+' в Telegram';
-  $('shareInfo').textContent=items.length+' '+plural(items.length,'позиция','позиции','позиций')+' по отделам + ссылка с галочками';
+  if(note)hl.push('<i>'+esc(note)+'</i>','');
+  shareData={text,url,html:hl.join('\n').trim(),count:items.length};$('shareTtl').textContent=fwd?'Переслать закупщику':'Отправить список';$('sBot').classList.toggle('hidden',fwd||!TG.partner);$('sBot').disabled=false;$('sBot').textContent='Отправить '+(TG.pname||'паре')+' в Telegram';
+  $('shareInfo').textContent=fwd?'Выбери чат закупщика. Он получит '+items.length+' '+plural(items.length,'позицию','позиции','позиций')+' по отделам и ссылку с галочками — бот и регистрация ему не нужны.':items.length+' '+plural(items.length,'позиция','позиции','позиций')+' по отделам + ссылка с галочками';
+  $('sTg').textContent=fwd?'Telegram':'Telegram (выбрать чат)';
   $('sTg').href='https://t.me/share/url?url='+encodeURIComponent(url)+'&text='+encodeURIComponent(text);
   $('sWa').href='https://wa.me/?text='+encodeURIComponent(text+'\n'+url);
   $('sNative').classList.toggle('hidden',!navigator.share);
@@ -304,12 +307,15 @@ function renderBuy(){const v=$('vBuy');const cur=openId&&recv.find(x=>x.id===ope
    <div class="card"><div class="meta">Список от ${esc(fmtD(cur.t))}</div>
     <div style="display:flex;align-items:baseline;gap:10px;margin-top:6px"><span class="big">${dn}</span><span class="meta">из ${it.length} куплено</span></div>
     <div class="prog"><b style="width:${pct}%"></b></div>${cur.note?`<div class="note">${esc(cur.note)}</div>`:''}
-    <label class="toggle"><input type="checkbox" id="hide" ${hideDone?'checked':''}> Скрыть купленное</label></div>
+    <label class="toggle"><input type="checkbox" id="hide" ${hideDone?'checked':''}> Скрыть купленное</label>
+    <button class="btn ghost fwd" id="fwd" type="button">${dn&&dn<it.length?'Переслать закупщику оставшееся ('+(it.length-dn)+')':'Переслать закупщику'}</button>
+    <div class="meta saved">Список сохранён в «Покупаю» на этом телефоне</div></div>
    <div class="buy">${shown.length?DEPTS.map(d=>{const g=shown.filter(x=>x.d===d.k);if(!g.length)return'';const all=it.filter(x=>x.d===d.k);
      return `<div class="group"><div class="gh"><i style="background:${d.c}"></i>${d.n}<span>${all.filter(x=>x.done).length}/${all.length}</span></div>`+
       g.map(x=>`<div class="row ${x.done?'done':''}" style="border-left-color:${d.c}" data-t="${x.i}" role="checkbox" aria-checked="${x.done}" tabindex="0"><span class="box"></span><div class="nm">${esc(x.n)}</div><div class="q">${esc(num(x.q)+' '+x.u)}</div></div>`).join('')+'</div>'}).join('')
      :`<div class="empty">Всё куплено. Можно домой!</div>`}</div>`;
   $('back').onclick=()=>{openId=null;renderBuy()};
+  $('fwd').onclick=()=>{const left=it.filter(x=>!x.done);shareList((left.length?left:it).map(({d,n,q,u})=>({d,n,q,u})),cur.note,Date.now(),true)};
   $('hide').onchange=e=>{hideDone=e.target.checked;LS.set('bz-hide',hideDone);renderBuy()};
   const msg=dn>=it.length?'Всё куплено ✓ Еду домой':`Купил ${dn} из ${it.length}. Не нашёл: `+it.filter(x=>!x.done).map(x=>x.n).join(', ');
   $('dock').classList.remove('hidden');
