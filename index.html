@@ -118,6 +118,20 @@ a.btn{display:flex;align-items:center;justify-content:center;text-decoration:non
 .btn.danger{width:100%;margin-top:10px;background:none;border:1px solid var(--line);color:var(--red)}
 .btn.danger.sure{background:var(--red);color:#fff;border-color:var(--red)}
 .buyer .btn.danger,.buyer .del{display:none!important}
+.row{flex-wrap:wrap}
+.pr{flex-basis:100%;display:flex;align-items:center;gap:8px;padding-left:40px;margin-top:6px}
+.pr input{width:128px;min-height:40px;height:40px;font-size:16px;text-align:right;padding:0 10px}
+.pr .u{color:var(--mute);font-size:14px;white-space:nowrap}
+.pr .ls{margin-left:auto;font-weight:700;white-space:nowrap;font-variant-numeric:tabular-nums}
+.done .pr .ls{text-decoration:none;color:var(--ink)}
+.total{display:flex;align-items:baseline;justify-content:space-between;gap:10px;margin-top:12px;padding-top:12px;border-top:1px solid var(--line)}
+.total b{font-size:26px;font-variant-numeric:tabular-nums;white-space:nowrap}
+.pill.rep{background:#2fb36b;color:#fff}
+.mon{margin-bottom:14px}.mon h3{margin:0 0 2px;font-size:20px}
+.mon .sum{font-size:32px;font-weight:700;font-variant-numeric:tabular-nums;line-height:1.1;margin:4px 0}
+.bar{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:2px 10px;margin-top:8px;font-size:15px}
+.bar i{grid-column:1/-1;height:8px;border-radius:4px;background:var(--tq2);overflow:hidden;margin-bottom:6px}.bar i b{display:block;height:100%}
+.bar span:nth-child(3n+2){text-align:right;font-variant-numeric:tabular-nums;white-space:nowrap}
 .hidden{display:none!important}
 </style></head>
 <body>
@@ -126,7 +140,7 @@ a.btn{display:flex;align-items:center;justify-content:center;text-decoration:non
   <div class="tabs" role="tablist">
     <button role="tab" id="tWrite" aria-selected="true">Составить</button>
     <button role="tab" id="tBuy" aria-selected="false">Покупаю</button>
-    <a class="tablink" href="game.html">Игра</a>
+    <button role="tab" id="tSum" aria-selected="false">Итоги</button>
   </div>
   <div id="pairCard" class="pair hidden"></div>
   <div id="status" class="status" role="status"></div>
@@ -141,6 +155,7 @@ a.btn{display:flex;align-items:center;justify-content:center;text-decoration:non
     <button class="btn ghost" id="clear" type="button" style="margin-top:12px;width:100%">Очистить список</button>
   </section>
   <section id="vBuy" class="hidden"></section>
+  <section id="vSum" class="hidden"></section>
 </div>
 <div class="dock" id="dock"><div class="in" id="dockIn"></div></div>
 <div class="sheetbg hidden" id="share"><div class="pop">
@@ -199,20 +214,29 @@ let custom=LS.get('bz-cat',[]).filter(c=>c&&D[c.d]&&c.n);            // своё
 let draft=LS.get('bz-draft',{items:{},note:''});if(!draft.items)draft={items:{},note:''};
 let recv=LS.get('bz-recv',[]);                                         // полученные списки
 let tab='write',openId=null,query='',hideDone=LS.get('bz-hide',false);
-const saveDraft=()=>LS.set('bz-draft',draft),saveRecv=()=>LS.set('bz-recv',recv.slice(0,40));
+const saveDraft=()=>LS.set('bz-draft',draft),saveRecv=()=>LS.set('bz-recv',recv.slice(0,200));
+const money=n=>Math.round(n).toLocaleString('ru-RU').replace(/\u00a0/g,' ')+' сум';
+const lineSum=(L,i)=>{const p=L.price&&L.price[i];return p?p*L.items[i].q:0};
+const listSum=L=>L.items.reduce((s,_,i)=>s+lineSum(L,i),0);
+const hasMoney=L=>!!(L.price&&Object.keys(L.price).length);
 
 /* ---------- кодирование списка в ссылку ---------- */
 const b64=s=>btoa(String.fromCharCode(...new TextEncoder().encode(s))).replace(/\+/g,'-').replace(/\//g,'_').replace(/=+$/,'');
 const unb64=s=>new TextDecoder().decode(Uint8Array.from(atob(s.replace(/-/g,'+').replace(/_/g,'/')),c=>c.charCodeAt(0)));
-function encodeList(items,note,t){
+function encodeList(items,note,t,extra){
   const x=items.map(it=>{const d=D[it.d];const ii=d.s.findIndex(s=>parse(s)[0].toLowerCase()===it.n.toLowerCase());
-    const defU=ii>=0?(parse(d.s[ii])[1]||d.u):d.u;const r=[d.i,ii>=0?ii:it.n,it.q];if(it.u!==defU)r.push(UNITS.indexOf(it.u));return r});
-  return b64(JSON.stringify({t,n:note||undefined,x}))}
+    const defU=ii>=0?(parse(d.s[ii])[1]||d.u):d.u;const r=[d.i,ii>=0?ii:it.n,it.q];
+    if(it.u!==defU||it.p||it.dn)r.push(it.u!==defU?UNITS.indexOf(it.u):-1);if(it.p||it.dn)r.push(it.p||0,it.dn?1:0);return r});
+  return b64(JSON.stringify({t,n:note||undefined,x,...(extra||{})}))}
 function decodeList(s){try{const o=JSON.parse(unb64(s));if(!o||!Array.isArray(o.x))return null;
   const items=[];for(const r of o.x.slice(0,400)){const d=DEPTS[r[0]];if(!d)continue;let n,u;
     if(typeof r[1]==='number'){const e=d.s[r[1]];if(!e)continue;[n,u]=parse(e);u=u||d.u}else{n=String(r[1]).slice(0,80);u=d.u}
-    if(typeof r[3]==='number'&&UNITS[r[3]])u=UNITS[r[3]];const q=Number(r[2]);if(!(q>0))continue;items.push({d:d.k,n,q,u})}
-  return{id:'L'+(Number(o.t)||0),t:Number(o.t)||Date.now(),note:String(o.n||'').slice(0,400),items,done:{}}}catch(e){return null}}
+    if(typeof r[3]==='number'&&UNITS[r[3]])u=UNITS[r[3]];const q=Number(r[2]);if(!(q>0))continue;items.push({d:d.k,n,q,u,p:Math.max(0,Number(r[4])||0),dn:r[5]===1})}
+  const L={id:'L'+(Number(o.t)||0),t:Number(o.t)||Date.now(),note:String(o.n||'').slice(0,400),items:items.map(({d,n,q,u})=>({d,n,q,u})),done:{},price:{}};
+  items.forEach((x,i)=>{if(x.p)L.price[i]=x.p;if(x.dn)L.done[i]=1});
+  if(typeof o.o==='string'&&/^L\d+$/.test(o.o))L.orig=o.o;
+  if(o.rep){L.rep=Number(o.a)||Date.now();L.repBy=String(o.by||'').slice(0,40);if(L.orig)L.id=L.orig}
+  return L}catch(e){return null}}
 
 /* ---------- лист «Составить» ---------- */
 const uOpts=u=>UNITS.map(x=>`<option${x===u?' selected':''}>${x}</option>`).join('');
@@ -272,8 +296,8 @@ $('iSearch').oninput=()=>{query=$('iSearch').value.trim().toLowerCase();renderWr
 function groups(items){return DEPTS.map(d=>({d,items:items.filter(i=>i.d===d.k).sort((a,b)=>(a.at||0)-(b.at||0))})).filter(g=>g.items.length)}
 let shareData=null;
 function openShare(){const items=dItems();if(!items.length)return;draft.note=$('iNote').value.trim();saveDraft();shareList(items,draft.note,Date.now(),false)}
-function shareList(items,note,t,fwd){
-  const base=location.origin+location.pathname;const url=base+(fwd?'?b=1&l=':'?l=')+encodeList(items,note,t);
+function shareList(items,note,t,fwd,orig){
+  const base=location.origin+location.pathname;const url=base+(fwd?'?b=1&l=':'?l=')+encodeList(items,note,t,orig?{o:orig}:null);
   const lines=['Список на базар — '+fmtD(t),''];
   for(const g of groups(items)){lines.push(g.d.n.toUpperCase());for(const i of g.items)lines.push('• '+i.n+' — '+num(i.q)+' '+i.u);lines.push('')}
   if(note)lines.push('Комментарий: '+note,'');
@@ -298,7 +322,15 @@ $('sNative').onclick=async()=>{try{await navigator.share({text:shareData.text+'\
 $('sCopy').onclick=async()=>{try{await navigator.clipboard.writeText(shareData.text+'\n'+shareData.url);status('Текст скопирован — вставь его в чат',3000);closeShare()}catch(e){status('Не удалось скопировать',3000)}};
 
 /* ---------- «Покупаю» ---------- */
-function receive(){let code=new URLSearchParams(location.search).get('l');
+function importReport(){const q=new URLSearchParams(location.search);const code=q.get('r');if(!code||!/^[A-Za-z0-9_-]+$/.test(code))return false;
+  const L=decodeList(code);if(!TWA)history.replaceState(null,'',location.pathname);
+  if(!L||!L.rep){status('Ссылка на отчёт повреждена',5000);return false}
+  const old=recv.find(x=>x.id===L.id);
+  if(old){old.price={...(old.price||{}),...L.price};old.done={...old.done,...L.done};old.rep=L.rep;old.repBy=L.repBy;
+    if(old.items.length!==L.items.length){Object.assign(old,{items:L.items,price:L.price,done:L.done})}}
+  else recv.unshift(L);
+  saveRecv();openId=L.id;status('Отчёт сохранён ✓ Он учтён в «Итогах»',5000);return true}
+function receive(){if(importReport())return true;let code=new URLSearchParams(location.search).get('l');
   if(!code){const m=location.hash.match(/[#&]l=([A-Za-z0-9_-]+)/);if(m)code=m[1]}
   if(!code&&TWA&&TWA.initDataUnsafe&&TWA.initDataUnsafe.start_param)code=TWA.initDataUnsafe.start_param;
   if(!code||!/^[A-Za-z0-9_-]+$/.test(code))return false;const L=decodeList(code);if(!TWA&&!BUYER)history.replaceState(null,'',location.pathname);
@@ -307,7 +339,7 @@ function receive(){let code=new URLSearchParams(location.search).get('l');
 function renderBuy(){const v=$('vBuy');const cur=openId&&recv.find(x=>x.id===openId);
   if(!cur&&BUYER){dockHide();v.innerHTML=`<div class="empty">Ссылка на список не открылась.<br>Попроси прислать её ещё раз.</div>`;return}
   if(!cur){dockHide();v.innerHTML=recv.length?`<div class="lbl">Присланные списки</div><div class="card" style="padding:0 4px">`+recv.map(l=>{const n=l.items.length,dn=Object.keys(l.done).length;
-      return `<div class="hist" data-open="${esc(l.id)}"><b>${esc(fmtD(l.t))}</b><span class="meta">${n} поз.</span><span class="pill ${dn>=n?'done':'sent'}">${dn>=n?'куплено':dn+' из '+n}</span><button class="del" data-del="${esc(l.id)}" type="button" aria-label="Удалить список">×</button></div>`}).join('')+'</div>'
+      return `<div class="hist" data-open="${esc(l.id)}"><b>${esc(fmtD(l.t))}</b><span class="meta">${n} поз.</span>${hasMoney(l)?`<span class="meta">${esc(money(listSum(l)))}</span>`:''}<span class="pill ${l.rep?'rep':dn>=n?'done':'sent'}">${l.rep?'отчёт':dn>=n?'куплено':dn+' из '+n}</span><button class="del" data-del="${esc(l.id)}" type="button" aria-label="Удалить список">×</button></div>`}).join('')+'</div>'
      :`<div class="empty">Здесь появится список, когда жена его пришлёт.<br>Открой ссылку из её сообщения в Telegram или WhatsApp.</div>`;return}
   const it=cur.items.map((x,i)=>({...x,i,done:!!cur.done[i]}));const dn=it.filter(x=>x.done).length;const pct=Math.round(dn/it.length*100);
   const shown=hideDone?it.filter(x=>!x.done):it;
@@ -315,45 +347,91 @@ function renderBuy(){const v=$('vBuy');const cur=openId&&recv.find(x=>x.id===ope
    <div class="card"><div class="meta">Список от ${esc(fmtD(cur.t))}</div>
     <div style="display:flex;align-items:baseline;gap:10px;margin-top:6px"><span class="big">${dn}</span><span class="meta">из ${it.length} куплено</span></div>
     <div class="prog"><b style="width:${pct}%"></b></div>${cur.note?`<div class="note">${esc(cur.note)}</div>`:''}
+    <div class="total"><span class="meta">Итого потрачено</span><b id="tot">${esc(money(listSum(cur)))}</b></div>
+    ${cur.rep?`<div class="meta" style="margin-top:4px">Отчёт${cur.repBy?' от '+esc(cur.repBy):''} · ${esc(fmtD(cur.rep))}</div>`:''}
     <label class="toggle"><input type="checkbox" id="hide" ${hideDone?'checked':''}> Скрыть купленное</label>
     <button class="btn ghost fwd" id="fwd" type="button">${dn&&dn<it.length?'Переслать закупщику оставшееся ('+(it.length-dn)+')':'Переслать закупщику'}</button>
     <div class="meta saved">Список сохранён в «Покупаю» на этом телефоне</div>
     <button class="btn danger" data-del="${esc(cur.id)}" type="button">Удалить этот список</button></div>
    <div class="buy">${shown.length?DEPTS.map(d=>{const g=shown.filter(x=>x.d===d.k);if(!g.length)return'';const all=it.filter(x=>x.d===d.k);
      return `<div class="group"><div class="gh"><i style="background:${d.c}"></i>${d.n}<span>${all.filter(x=>x.done).length}/${all.length}</span></div>`+
-      g.map(x=>`<div class="row ${x.done?'done':''}" style="border-left-color:${d.c}" data-t="${x.i}" role="checkbox" aria-checked="${x.done}" tabindex="0"><span class="box"></span><div class="nm">${esc(x.n)}</div><div class="q">${esc(num(x.q)+' '+x.u)}</div></div>`).join('')+'</div>'}).join('')
+      g.map(x=>`<div class="row ${x.done?'done':''}" style="border-left-color:${d.c}" data-t="${x.i}" role="checkbox" aria-checked="${x.done}" tabindex="0"><span class="box"></span><div class="nm">${esc(x.n)}</div><div class="q">${esc(num(x.q)+' '+x.u)}</div>
+       <div class="pr"><input data-p="${x.i}" type="text" inputmode="decimal" placeholder="цена" value="${cur.price&&cur.price[x.i]?cur.price[x.i]:''}" aria-label="Цена за ${esc(x.u)}: ${esc(x.n)}"><span class="u">сум за ${esc(x.u)}</span><span class="ls" id="ls${x.i}">${lineSum(cur,x.i)?esc(money(lineSum(cur,x.i))):''}</span></div></div>`).join('')+'</div>'}).join('')
      :`<div class="empty">Всё куплено. Можно домой!</div>`}</div>`;
   $('back').onclick=()=>{openId=null;renderBuy()};
-  $('fwd').onclick=()=>{const left=it.filter(x=>!x.done);shareList((left.length?left:it).map(({d,n,q,u})=>({d,n,q,u})),cur.note,Date.now(),true)};
+  $('fwd').onclick=()=>{const left=it.filter(x=>!x.done);shareList((left.length?left:it).map(({d,n,q,u})=>({d,n,q,u})),cur.note,Date.now(),true,cur.orig||cur.id)};
   $('hide').onchange=e=>{hideDone=e.target.checked;LS.set('bz-hide',hideDone);renderBuy()};
-  const msg=dn>=it.length?'Всё куплено ✓ Еду домой':`Купил ${dn} из ${it.length}. Не нашёл: `+it.filter(x=>!x.done).map(x=>x.n).join(', ');
-  $('dock').classList.remove('hidden');
-  $('dockIn').innerHTML=TG.partner?`<button class="btn tg" id="rep" type="button">${dn>=it.length?'Всё куплено — сообщить '+esc(TG.pname):'Сообщить '+esc(TG.pname)}</button>`
-    :`<a class="btn tg" target="_blank" rel="noopener" href="https://t.me/share/url?url=${encodeURIComponent(' ')}&text=${encodeURIComponent(msg)}">Сообщить в Telegram</a><a class="btn wa" target="_blank" rel="noopener" href="https://wa.me/?text=${encodeURIComponent(msg)}">WhatsApp</a>`;
-  const rp=$('rep');if(rp)rp.onclick=async()=>{rp.disabled=true;rp.textContent='Отправляю…';const ok=await tgSend(TG.partner,'<b>'+esc(BZ.me?BZ.me.name:'')+'</b>: '+esc(msg));rp.disabled=false;rp.textContent=ok?'Отправлено ✓':'Не ушло — ещё раз'}}
+  $('dock').classList.remove('hidden');renderRepDock(cur)}
+function buildReport(cur){const it=cur.items.map((x,i)=>({...x,i,done:!!cur.done[i],p:cur.price&&cur.price[i]||0}));const a=Date.now();const by=BZ.me?BZ.me.name:'Закупщик';
+  const total=listSum(cur);const bought=it.filter(x=>x.done||x.p),miss=it.filter(x=>!x.done&&!x.p);
+  const T=['Отчёт о покупке — '+fmtD(a),''],H=['🧾 <b>Отчёт о покупке</b> — '+esc(fmtD(a)),''];
+  for(const g of groups(bought)){T.push(g.d.n.toUpperCase());H.push('<b>'+esc(g.d.n)+'</b>');
+    for(const x of g.items){const ln=x.n+' — '+num(x.q)+' '+x.u+(x.p?' × '+money(x.p).replace(' сум','')+' = '+money(x.p*x.q):'');T.push('• '+ln);H.push('• '+esc(ln))}T.push('');H.push('')}
+  if(miss.length){T.push('Не куплено: '+miss.map(x=>x.n).join(', '),'');H.push('<i>Не куплено: '+esc(miss.map(x=>x.n).join(', '))+'</i>','')}
+  T.push('ИТОГО: '+money(total));H.push('<b>ИТОГО: '+esc(money(total))+'</b>');
+  const url=location.origin+location.pathname+'?r='+encodeList(it.map(({d,n,q,u,p,done})=>({d,n,q,u,p,dn:done})),cur.note,cur.t,{rep:1,a,by,o:cur.orig||cur.id});
+  return{text:T.join('\n'),html:H.join('\n'),url,a,by,total}}
+function renderRepDock(cur){const any=hasMoney(cur)||Object.keys(cur.done).length;
+  if(!any){$('dockIn').innerHTML=`<div class="meta" style="flex:1;text-align:center;background:var(--card);border-radius:12px;padding:12px">Отмечай купленное и вписывай цены — появится отчёт</div>`;return}
+  const R=buildReport(cur);
+  if(TWA&&BZ.me){$('dockIn').innerHTML=`<button class="btn tg" id="rep" type="button">Отправить отчёт${TG.partner?' '+esc(TG.pname):''} · ${esc(money(R.total))}</button>`;
+    $('rep').onclick=async()=>{const b=$('rep');b.disabled=true;b.textContent='Отправляю…';const r=buildReport(cur);cur.rep=r.a;cur.repBy=r.by;saveRecv();
+      const btn={text:'Открыть отчёт 🧾',url:r.url};
+      const ok1=await tgSend(BZ.me.id,r.html,btn);const ok2=TG.partner?await tgSend(TG.partner,'<b>'+esc(BZ.me.name)+'</b> купил(а) базар\n\n'+r.html,btn):true;
+      haptic(ok1&&ok2?'success':'error');status(ok1&&ok2?'Отчёт отправлен'+(TG.partner?' '+TG.pname+' и':'')+' тебе в Telegram ✓':'Не всё ушло — проверь интернет и нажми ещё раз',5000);renderBuy()};return}
+  const t=R.text+'\n\nОткрыть отчёт:';
+  $('dockIn').innerHTML=`<a class="btn tg" target="_blank" rel="noopener" href="https://t.me/share/url?url=${encodeURIComponent(R.url)}&text=${encodeURIComponent(t)}">Отчёт в Telegram</a><a class="btn wa" target="_blank" rel="noopener" href="https://wa.me/?text=${encodeURIComponent(t+'\n'+R.url)}">WhatsApp</a>`}
 function toggle(el){const cur=recv.find(x=>x.id===openId);if(!cur)return;const i=el.dataset.t;cur.done[i]?delete cur.done[i]:cur.done[i]=1;saveRecv();haptic();
   const y=window.scrollY;renderBuy();window.scrollTo(0,y);try{navigator.vibrate&&navigator.vibrate(15)}catch(e){}}
 function delList(btn){const id=btn.dataset.del;
   if(!btn.dataset.sure){btn.dataset.sure=1;const was=btn.textContent;btn.textContent=btn.classList.contains('del')?'Удалить?':'Точно удалить? Нажми ещё раз';btn.classList.add('sure');
     setTimeout(()=>{if(btn.isConnected){delete btn.dataset.sure;btn.textContent=was;btn.classList.remove('sure')}},3000);return}
   recv=recv.filter(x=>x.id!==id);saveRecv();if(openId===id)openId=null;haptic('success');renderBuy();window.scrollTo(0,0);status('Список удалён',2500)}
-$('vBuy').onclick=e=>{const dl=e.target.closest('[data-del]');if(dl){e.stopPropagation();delList(dl);return}const o=e.target.closest('[data-open]');if(o){openId=o.dataset.open;renderBuy();window.scrollTo(0,0);return}const r=e.target.closest('[data-t]');if(r)toggle(r)};
-$('vBuy').onkeydown=e=>{const r=e.target.closest('[data-t]');if(r&&(e.key===' '||e.key==='Enter')){e.preventDefault();toggle(r)}};
+$('vBuy').onclick=e=>{const dl=e.target.closest('[data-del]');if(dl){e.stopPropagation();delList(dl);return}const o=e.target.closest('[data-open]');if(o){openId=o.dataset.open;renderBuy();window.scrollTo(0,0);return}if(e.target.closest('.pr'))return;const r=e.target.closest('[data-t]');if(r)toggle(r)};
+let priceT;
+$('vBuy').addEventListener('input',e=>{const inp=e.target.closest('[data-p]');if(!inp)return;const cur=recv.find(x=>x.id===openId);if(!cur)return;const i=inp.dataset.p;
+  const v=parseFloat(inp.value.replace(/\s/g,'').replace(',','.'));cur.price=cur.price||{};if(v>0)cur.price[i]=Math.round(v*100)/100;else delete cur.price[i];
+  const ls=$('ls'+i);if(ls)ls.textContent=lineSum(cur,i)?money(lineSum(cur,i)):'';$('tot').textContent=money(listSum(cur));
+  clearTimeout(priceT);priceT=setTimeout(()=>{saveRecv();renderRepDock(cur)},400)});
+$('vBuy').addEventListener('change',e=>{const inp=e.target.closest('[data-p]');if(!inp)return;const cur=recv.find(x=>x.id===openId);if(!cur)return;const i=inp.dataset.p;
+  if(cur.price&&cur.price[i]&&!cur.done[i]){cur.done[i]=1;saveRecv();const y=window.scrollY;renderBuy();window.scrollTo(0,y)}else{saveRecv();renderRepDock(cur)}});
+$('vBuy').onkeydown=e=>{if(e.target.matches('[data-p]')){if(e.key==='Enter')e.target.blur();return}const r=e.target.closest('[data-t]');if(r&&(e.key===' '||e.key==='Enter')){e.preventDefault();toggle(r)}};
+
+/* ---------- «Итоги» по месяцам ---------- */
+const monKey=t=>{const d=new Date(t);return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')};
+const monName=k=>{const[y,m]=k.split('-');const s=new Date(+y,+m-1,1).toLocaleDateString('ru-RU',{month:'long',year:'numeric'}).replace(' г.','');return s[0].toUpperCase()+s.slice(1)};
+function months(){const M={};for(const L of recv){if(!hasMoney(L))continue;const k=monKey(L.rep||L.t);const m=M[k]=M[k]||{k,total:0,lists:[],dept:{}};
+  const s=listSum(L);m.total+=s;m.lists.push(L);L.items.forEach((x,i)=>{const v=lineSum(L,i);if(v)m.dept[x.d]=(m.dept[x.d]||0)+v})}
+  return Object.values(M).sort((a,b)=>b.k.localeCompare(a.k))}
+function renderSum(){dockHide();const v=$('vSum');const ms=months();
+  if(!ms.length){v.innerHTML=`<div class="empty">Здесь будут итоги по месяцам.<br>Во вкладке «Покупаю» вписывай цены у купленных товаров — сумма посчитается сама.</div>`;return}
+  v.innerHTML=ms.map((m,idx)=>{const ds=Object.entries(m.dept).sort((a,b)=>b[1]-a[1]);const mx=ds.length?ds[0][1]:1;
+    return `<div class="card mon"><h3>${esc(monName(m.k))}</h3><div class="sum">${esc(money(m.total))}</div>
+     <div class="meta">${m.lists.length} ${plural(m.lists.length,'покупка','покупки','покупок')} · в среднем ${esc(money(m.total/m.lists.length))}</div>
+     <div class="bar">${ds.map(([k,s])=>`<span>${esc(D[k]?D[k].n:k)}</span><span>${esc(money(s))}</span><i><b style="width:${Math.max(4,Math.round(s/mx*100))}%;background:${D[k]?D[k].c:'var(--tq)'}"></b></i>`).join('')}</div>
+     <div class="lbl">Покупки</div>${m.lists.sort((a,b)=>(b.rep||b.t)-(a.rep||a.t)).map(L=>`<div class="hist" data-go="${esc(L.id)}"><b>${esc(fmtD(L.rep||L.t))}</b><span class="meta">${esc(money(listSum(L)))}</span></div>`).join('')}
+     ${BZ.me?`<button class="btn ghost" data-ms="${m.k}" type="button" style="width:100%;margin-top:10px">Отправить итог месяца в Telegram</button>`:''}</div>`}).join('')}
+$('vSum').onclick=async e=>{const g=e.target.closest('[data-go]');if(g){openId=g.dataset.go;setTab('buy');window.scrollTo(0,0);return}
+  const b=e.target.closest('[data-ms]');if(!b)return;const m=months().find(x=>x.k===b.dataset.ms);if(!m)return;
+  const ds=Object.entries(m.dept).sort((a,b)=>b[1]-a[1]);
+  const html='📊 <b>Итоги за '+esc(monName(m.k).toLowerCase())+'</b>\n\nПотрачено: <b>'+esc(money(m.total))+'</b>\nПокупок: '+m.lists.length+'\n\n'+ds.map(([k,s])=>'• '+esc(D[k]?D[k].n:k)+' — '+esc(money(s))).join('\n');
+  b.disabled=true;b.textContent='Отправляю…';const ok=await tgSend(BZ.me.id,html);if(ok&&TG.partner)await tgSend(TG.partner,html);
+  b.disabled=false;b.textContent=ok?'Отправлено в Telegram ✓':'Не ушло — ещё раз';haptic(ok?'success':'error')};
 
 /* ---------- общее ---------- */
 const dockHide=()=>$('dock').classList.add('hidden');
 function dock(){if(tab!=='write')return;const n=dItems().length;$('dock').classList.toggle('hidden',!n);
   $('dockIn').innerHTML=n?`<button class="btn" id="send">Отправить${TG.pname?' '+esc(TG.pname):''}: ${n} ${plural(n,'позиция','позиции','позиций')}</button>`:'';const s=$('send');if(s)s.onclick=openShare}
-function setTab(t){tab=t;$('tWrite').setAttribute('aria-selected',t==='write');$('tBuy').setAttribute('aria-selected',t==='buy');
-  $('vWrite').classList.toggle('hidden',t!=='write');$('vBuy').classList.toggle('hidden',t!=='buy');t==='write'?renderWrite():renderBuy()}
-$('tWrite').onclick=()=>setTab('write');$('tBuy').onclick=()=>{openId=null;setTab('buy')};
+function setTab(t){tab=t;$('tWrite').setAttribute('aria-selected',t==='write');$('tBuy').setAttribute('aria-selected',t==='buy');$('tSum').setAttribute('aria-selected',t==='sum');
+  $('vWrite').classList.toggle('hidden',t!=='write');$('vBuy').classList.toggle('hidden',t!=='buy');$('vSum').classList.toggle('hidden',t!=='sum');t==='write'?renderWrite():t==='buy'?renderBuy():renderSum()}
+$('tWrite').onclick=()=>setTab('write');$('tBuy').onclick=()=>{openId=null;setTab('buy')};$('tSum').onclick=()=>setTab('sum');
 window.addEventListener('hashchange',()=>{if(receive())setTab('buy')});
 function renderPair(){const el=$('pairCard');const f=BZ.fam;
   if(!BZ.me){el.classList.add('hidden');return}
   el.classList.remove('hidden');
   if(f){el.innerHTML=`<span>Пара: <b>${esc(f.name)}</b></span><button class="lnk" id="unp" type="button">Сменить</button>`;
     $('unp').onclick=()=>{if($('unp').dataset.sure){BZ.unpair();renderPair();dock()}else{$('unp').dataset.sure=1;$('unp').textContent='Точно отключить?'}};return}
-  el.innerHTML=`<div class="pt"><b>Подключи пару</b><span>Мужа, жену или того, с кем ходите на базар. Списки будут приходить ему в Telegram, и сможете играть вместе.</span></div>
+  el.innerHTML=`<div class="pt"><b>Подключи пару</b><span>Мужа, жену или того, с кем ходите на базар. Списки и отчёты о покупках будут приходить ему в Telegram.</span></div>
    <div class="pc">Твой код: <b>${BZ.code(BZ.me.id)}</b> <button class="lnk" id="cpy" type="button">Отправить код</button></div>
    <div class="pf"><input id="pcode" placeholder="Код пары" maxlength="12" autocapitalize="characters" aria-label="Код пары"><button class="btn" id="pgo" type="button">Подключить</button></div>`;
   $('cpy').onclick=()=>{const t='Мой код в «Списке базара»: '+BZ.code(BZ.me.id)+'\nОткрой @bazarjay_bot → «Базар» и введи этот код.';
