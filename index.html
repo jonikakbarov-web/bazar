@@ -9,6 +9,7 @@
 <meta name="apple-mobile-web-app-title" content="Базар">
 <script src="https://telegram.org/js/telegram-web-app.js"></script>
 <script src="fam.js"></script>
+<script src="receipt.js?v=20270102"></script>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Rubik:wght@400;500;700&display=swap" rel="stylesheet">
 <style>
@@ -136,6 +137,16 @@ a.btn{display:flex;align-items:center;justify-content:center;text-decoration:non
 .pr input[data-g]{width:74px}.pr input[data-p]{width:110px}
 .q s{color:var(--mute);font-weight:400}.ex{color:var(--tq);font-size:13px}
 .hint{color:var(--mute);font-size:13px;flex-basis:100%}.own.auto{margin:0 0 12px;padding:12px}.own.auto .ah{flex-basis:100%}.own.auto select{flex:1 1 140px}
+.scan{margin-top:10px;width:100%}.scanhint{font-size:13px;color:var(--mute);margin-top:6px;text-align:center}
+.rcv{position:fixed;inset:0;z-index:90;background:rgba(0,0,0,.45);display:flex;align-items:flex-end;justify-content:center}
+.rcv .rin{background:var(--bg);width:100%;max-width:640px;max-height:92vh;overflow:auto;border-radius:18px 18px 0 0;padding:14px 14px calc(18px + env(safe-area-inset-bottom))}
+.rcv .rh{display:flex;align-items:center;gap:8px;margin-bottom:10px}.rcv .rh b{font-size:18px;flex:1}.rcv .rh button{border:0;background:var(--tq2);color:var(--tq);width:40px;height:40px;border-radius:12px;font-size:22px}
+.rl{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:10px;margin-bottom:8px;display:grid;gap:8px}.rl.warn{border-color:#d9a13a;box-shadow:inset 3px 0 0 #d9a13a}
+.rl.off{opacity:.5}.rt{font-weight:500;display:flex;gap:6px;align-items:baseline;flex-wrap:wrap}.rt .wt{font-size:12px;color:#b07a14;background:light-dark(#fbf0d9,#3a2e14);padding:1px 7px;border-radius:8px}
+.rl select,.rl input{min-height:42px}.rr{display:flex;gap:6px;align-items:center}.rr input{width:0;flex:1;text-align:right}.rr b{min-width:84px;text-align:right}
+.rsum{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:12px;margin:10px 0;display:grid;gap:4px}.rsum .bad{color:#b07a14}.rsum .ok{color:var(--tq)}
+.rcv details{margin:8px 0;color:var(--mute);font-size:13px}.rcv pre{white-space:pre-wrap;font-size:12px}
+.rprog{padding:30px 10px;text-align:center}.rprog .bar{height:8px;background:var(--tq2);border-radius:8px;overflow:hidden;margin-top:12px}.rprog .bar b{display:block;height:100%;background:var(--tq);width:0;transition:width .3s}
 .addx{margin-top:16px;display:grid;gap:8px}.addx .xr{display:flex;gap:8px}.addx .xr>*{flex:1}.addx select{min-height:48px}
 .buyer .addx{display:grid}
 .hidden{display:none!important}
@@ -386,6 +397,8 @@ function renderBuy(){const v=$('vBuy');const cur=openId&&recv.find(x=>x.id===ope
     <div style="display:flex;align-items:baseline;gap:10px;margin-top:6px"><span class="big">${dn}</span><span class="meta">из ${it.length} куплено</span></div>
     <div class="prog"><b style="width:${pct}%"></b></div>${cur.note?`<div class="note">${esc(cur.note)}</div>`:''}
     <div class="total"><span class="meta">Итого потрачено</span><b id="tot">${esc(money(listSum(cur)))}</b></div>
+    <button class="btn scan" id="scan" type="button">📷 Сфотографировать чек</button><input type="file" id="scanF" accept="image/*" hidden>
+    <div class="scanhint">Цены и количество подставятся сами — ты только проверишь</div>
     ${cur.rep?`<div class="meta" style="margin-top:4px">Отчёт${cur.repBy?' от '+esc(cur.repBy):''} · ${esc(fmtD(cur.rep))}</div>`:''}
     <label class="toggle"><input type="checkbox" id="hide" ${hideDone?'checked':''}> Скрыть купленное</label>
     <button class="btn ghost fwd" id="fwd" type="button">${dn&&dn<it.length?'Переслать закупщику оставшееся ('+(it.length-dn)+')':'Переслать закупщику'}</button>
@@ -403,6 +416,7 @@ function renderBuy(){const v=$('vBuy');const cur=openId&&recv.find(x=>x.id===ope
     <div class="xr"><input id="xQ" inputmode="decimal" placeholder="кол-во" value="1" aria-label="Количество"><select id="xU" aria-label="Единица">${uOpts('шт')}</select><input id="xP" inputmode="decimal" placeholder="цена за ед." aria-label="Цена за единицу"></div>
     <button class="btn" id="xAdd" type="button">Добавить в покупку</button></div>`;
   $('back').onclick=()=>{openId=null;renderBuy()};
+  $('scan').onclick=()=>$('scanF').click();$('scanF').onchange=e=>{const f=e.target.files[0];e.target.value='';if(f)scanReceipt(cur,f)};
   let xManual=false;$('xD').onchange=()=>{xManual=true;$('xH').textContent='Отдел выбран вручную'};$('xU').onchange=()=>{xManual=xManual||'u'};
   $('xN').oninput=()=>{const g=guessDept($('xN').value);if(!g){$('xH').textContent='';return}
     if(xManual!==true){$('xD').value=g.k;$('xH').textContent='Отдел подобран: '+D[g.k].n+' — можно поменять'}
@@ -414,6 +428,54 @@ function renderBuy(){const v=$('vBuy');const cur=openId&&recv.find(x=>x.id===ope
   $('fwd').onclick=()=>{const left=it.filter(x=>!x.done&&!x.ex);shareList((left.length?left:it).map(({d,n,q,u})=>({d,n,q,u})),cur.note,Date.now(),true,cur.orig||cur.id)};
   $('hide').onchange=e=>{hideDone=e.target.checked;LS.set('bz-hide',hideDone);renderBuy()};
   $('dock').classList.remove('hidden');renderRepDock(cur)}
+
+/* ---------- чек по фото ---------- */
+function rcvOpen(html){let m=$('rcv');if(!m){m=document.createElement('div');m.id='rcv';m.className='rcv';document.body.appendChild(m);
+  m.addEventListener('click',e=>{if(e.target===m||e.target.closest('[data-rc-x]'))rcvClose()})}
+  m.innerHTML=`<div class="rin" role="dialog" aria-label="Чек">${html}</div>`;document.body.style.overflow='hidden';return m}
+function rcvClose(){const m=$('rcv');if(m)m.remove();document.body.style.overflow=''}
+async function scanReceipt(cur,file){
+  rcvOpen(`<div class="rh"><b>Читаю чек</b><button data-rc-x aria-label="Закрыть">×</button></div><div class="rprog"><div id="rcP">Готовлю фото…</div><div class="bar"><b id="rcPb"></b></div></div>`);
+  try{const cv=await RC.prep(file);const text=await RC.ocr(cv,(t,p)=>{const a=$('rcP'),b=$('rcPb');if(a)a.textContent=t;if(b)b.style.width=(p||0)+'%'});
+    if(!$('rcv'))return;const r=RC.parse(text);RC.match(r.lines,cur.items);rcvReview(cur,r,text)}
+  catch(e){rcvOpen(`<div class="rh"><b>Не получилось</b><button data-rc-x aria-label="Закрыть">×</button></div><div class="empty">${esc(e.message||'Ошибка распознавания')}<br>Проверь интернет и попробуй ещё раз.</div>`)}}
+function rcvReview(cur,r,text){
+  if(!r.lines.length){rcvOpen(`<div class="rh"><b>Чек не прочитался</b><button data-rc-x aria-label="Закрыть">×</button></div>
+    <div class="empty">Не нашёл строк с ценами.<br>Сфотографируй чек ровно, целиком, при хорошем свете — и попробуй ещё раз.</div>
+    <button class="btn" id="rcAgain" type="button" style="width:100%">📷 Другое фото</button><details><summary>Что удалось прочитать</summary><pre>${esc(text)}</pre></details>`);
+    $('rcAgain').onclick=()=>{rcvClose();$('scanF').click()};return}
+  const opts=i=>cur.items.map((x,ii)=>x.rm?'':`<option value="${ii}"${ii===i?' selected':''}>${esc(x.n)} · ${esc(num(x.q))} ${esc(x.u)}</option>`).join('');
+  const cap=s=>s?s[0].toUpperCase()+s.slice(1):s;
+  const rows=r.lines.map((l,k)=>{const isNew=l.to==null;const nn=cap(l.dict?l.ru:l.n);const g=(typeof guessDept==='function'&&(guessDept(l.dict?l.ru:l.n)||guessDept(l.n)))||{k:'other',u:'шт'};
+    const warn=!l.sure||isNew||l.ms<0.8;
+    return `<div class="rl ${warn?'warn':''}" data-r="${k}"><div class="rt">${esc(l.n)}${warn?`<span class="wt">${!l.sure?'проверь цену':isNew?'нет в списке':'проверь товар'}</span>`:''}</div>
+     <select data-to aria-label="Куда записать: ${esc(l.n)}"><optgroup label="Из списка">${opts(l.to)}</optgroup><option value="n"${isNew?' selected':''}>➕ Новый товар — сверх списка</option><option value="-">Не добавлять</option></select>
+     <div class="rnew" style="display:${isNew?'grid':'none'};gap:8px"><input data-rn value="${esc(nn)}" aria-label="Название"><select data-rd aria-label="Отдел">${DEPTS.map(d=>`<option value="${d.k}"${d.k===g.k?' selected':''}>${d.n}</option>`).join('')}</select></div>
+     <div class="rr"><input data-rq inputmode="decimal" value="${esc(num(l.q))}" aria-label="Количество"><span>×</span><input data-rp inputmode="decimal" value="${l.p}" aria-label="Цена"><span>=</span><b data-rs>${esc(money(l.s))}</b></div></div>`}).join('');
+  rcvOpen(`<div class="rh"><b>Проверь чек</b><button data-rc-x aria-label="Закрыть">×</button></div>
+    <div class="meta" style="margin-bottom:8px">Я сопоставил строки чека со списком. Жёлтые — проверь. Можно поменять товар, количество и цену.</div>
+    ${rows}<div class="rsum" id="rcS"></div>
+    <button class="btn" id="rcOk" type="button" style="width:100%">Записать в покупку</button>
+    <button class="btn ghost" id="rcAgain" type="button" style="width:100%;margin-top:8px">📷 Другое фото</button>
+    <details><summary>Распознанный текст</summary><pre>${esc(text)}</pre></details>`);
+  const m=$('rcv');const val=el=>parseFloat(String(el.value).replace(/\s/g,'').replace(',','.'))||0;
+  const recalc=()=>{let sum=0;m.querySelectorAll('.rl').forEach(row=>{const to=row.querySelector('[data-to]').value;const s=Math.round(val(row.querySelector('[data-rq]'))*val(row.querySelector('[data-rp]')));
+      row.querySelector('[data-rs]').textContent=money(s);row.classList.toggle('off',to==='-');row.querySelector('.rnew').style.display=to==='n'?'grid':'none';if(to!=='-')sum+=s});
+    const t=r.total;const d=r.disc||0;const diff=t!=null?Math.round(sum-d-t):null;
+    $('rcS').innerHTML=`<div>Распознано: <b>${esc(money(sum))}</b>${d?` · скидка −${esc(money(d))}`:''}</div>`+(t!=null?`<div>В чеке итого: <b>${esc(money(t))}</b></div><div class="${Math.abs(diff)<=Math.max(50,t*0.005)?'ok':'bad'}">${Math.abs(diff)<=Math.max(50,t*0.005)?'✓ Сходится с чеком':'⚠ Разница '+esc(money(Math.abs(diff)))+' — проверь строки'}</div>`:'<div class="meta">Итог в чеке не нашёл — сверь сам</div>')};
+  m.addEventListener('input',recalc);m.addEventListener('change',recalc);recalc();
+  $('rcAgain').onclick=()=>{rcvClose();$('scanF').click()};
+  $('rcOk').onclick=()=>{let n=0;cur.got=cur.got||{};cur.price=cur.price||{};const used=new Set;
+    m.querySelectorAll('.rl').forEach(row=>{const to=row.querySelector('[data-to]').value;if(to==='-')return;
+      const q=val(row.querySelector('[data-rq]')),p=val(row.querySelector('[data-rp]'));if(!(q>0))return;const s=q*p;
+      if(to==='n'){const nm=row.querySelector('[data-rn]').value.trim().slice(0,80)||'Товар';const dk=row.querySelector('[data-rd]').value;const gu=(typeof guessDept==='function'&&guessDept(nm)||{}).u;
+        const u=Math.abs(q-Math.round(q))>1e-9?'кг':(gu&&UNITS.includes(gu)?gu:'шт');cur.items.push({d:dk,n:nm,q,u,ex:1});const i=cur.items.length-1;cur.done[i]=1;if(p>0)cur.price[i]=p;n++;return}
+      const i=+to;const it=cur.items[i];if(!it)return;
+      let g=q;if(it.u==='г'&&q<50)g=q*1000;else if(!['кг','л','г'].includes(it.u)&&Math.abs(q-Math.round(q))>1e-9)g=it.q;
+      if(used.has(i)){g+=qOf(cur,i);const prev=(cur.price[i]||0)*qOf(cur,i);cur.got[i]=g;if(g>0)cur.price[i]=Math.round((prev+s)/g*100)/100}
+      else{if(Math.abs(g-it.q)>1e-9)cur.got[i]=g;else delete cur.got[i];if(p>0)cur.price[i]=Math.round(s/g*100)/100}
+      used.add(i);cur.done[i]=1;n++});
+    saveRecv();rcvClose();haptic('success');renderBuy();status('Из чека записано: '+n+' '+plural(n,'позиция','позиции','позиций'),3500)}}
 function buildReport(cur){const it=cur.items.map((x,i)=>({...x,i,q:qOf(cur,i),oq:x.q,done:!!cur.done[i]&&qOf(cur,i)>0,p:cur.price&&cur.price[i]||0})).filter(x=>!x.rm);const a=Date.now();const by=BZ.me?BZ.me.name:'Закупщик';
   const total=listSum(cur);const bought=it.filter(x=>x.done||x.p),miss=it.filter(x=>!x.done&&!x.p);
   const T=['Отчёт о покупке — '+fmtD(a),''],H=['🧾 <b>Отчёт о покупке</b> — '+esc(fmtD(a)),''];
