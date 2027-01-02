@@ -135,6 +135,7 @@ a.btn{display:flex;align-items:center;justify-content:center;text-decoration:non
 .pr{flex-wrap:wrap;row-gap:6px}.pq{display:flex;align-items:center;gap:6px}
 .pr input[data-g]{width:74px}.pr input[data-p]{width:110px}
 .q s{color:var(--mute);font-weight:400}.ex{color:var(--tq);font-size:13px}
+.hint{color:var(--mute);font-size:13px;flex-basis:100%}.own.auto{margin:0 0 12px;padding:12px}.own.auto .ah{flex-basis:100%}.own.auto select{flex:1 1 140px}
 .addx{margin-top:16px;display:grid;gap:8px}.addx .xr{display:flex;gap:8px}.addx .xr>*{flex:1}.addx select{min-height:48px}
 .buyer .addx{display:grid}
 .hidden{display:none!important}
@@ -252,6 +253,32 @@ function catOf(d){const c=d.s.map(x=>{const[n,u]=parse(x);return{n,u:u||d.u}});
   for(const x of custom)if(x.d===d.k&&!c.some(y=>keyOf(y.n,d.k)===keyOf(x.n,d.k)))c.push({n:x.n,u:x.u,own:1});
   for(const it of dItems())if(it.d===d.k&&!c.some(y=>keyOf(y.n,d.k)===keyOf(it.n,d.k)))c.push({n:it.n,u:it.u,own:1});
   return c}
+/* ---------- угадываем отдел по названию ---------- */
+const KW={veg:'картош картоф лук морков помидор томат огур капуст перец баклажан кабач чеснок свекл редис редьк тыкв зелен укроп петруш кинз базилик райхон шпинат салат щавел грибы шампиньон кукуруз горох фасоль стручк брокколи цветная сельдер имбир',
+ fruit:'яблок груш банан апельсин мандарин лимон виноград гранат хурм киви персик абрикос слив вишн черешн клубник малин дын арбуз ананас манго авокадо изюм кураг чернослив финик орех миндал фундук фисташ грецк арахис инжир айва ягод смородин голубик',
+ meat:'говяд баран куриц курин цыпл индейк фарш мясо мясн печень сердц казы колбас сосиск сардел ветчин бекон рыба рыбн лосос форел скумбри сельд селедк кревет кальмар гуш товук балик окорок шашлык стейк',
+ milk:'молок кефир катык сузьм сметан каймак творог йогурт сыр масло сливоч сливк яйц яйко ряженк айран брынз моцарел сут',
+ bread:'хлеб лепешк лепёшк обидон батон лаваш самс булк булочк багет тост сухар нон пирож',
+ groc:'рис мука муку сахар соль макарон вермиш спагет лапш гречк нут маш чечевиц овсян геркулес манк крупа круп масло подсолн растит оливк уксус специ зира перец молот лавров приправ томатн паст кетчуп майонез горчиц соус консерв тушенк горошек кукуруза дрожж разрыхл крахмал сода ванил какао',
+ tea:'чай кофе печень конфет шоколад вафл халв мед мёд торт пирожн кекс зефир мармелад пастил варень джем сгущ жвачк чипс снек сухарик семечк крекер',
+ drink:'вода воду минерал сок газиров кола пепси фанта спрайт лимонад компот квас энергет нектар морс тархун пиво',
+ frozen:'пельмен мант варен мороженое мороженн заморож котлет наггетс блинчик',
+ baby:'подгуз памперс детск пюре смесь соск бутылочк',
+ chem:'средство порошок стираль кондиционер отбелив пятновывод белизн доместос хлор чистящ мыть посуд fairy ферри стирк освежит антинакип моющ',
+ hyg:'шампун бальзам гель душ мыло зубн щетк щётк дезодор туалетн бумаг салфет прокладк тампон бритв пена крем ватн вата ушн палочк маска',
+ home:'батарей лампочк лампа удлинит мусорн пакет фольг пленк плёнк губк тряпк перчат свеч спички зажигал скотч клей прищеп вешалк ведро швабр веник совок'};
+const KWL=Object.entries(KW).map(([k,v])=>[k,v.split(/\s+/)]);
+const normN=s=>String(s).toLowerCase().replace(/ё/g,'е').trim();
+function guessDept(name){const n=normN(name);if(n.length<2)return null;
+  for(const d of DEPTS)for(const c of catOf(d))if(normN(c.n)===n)return{k:d.k,u:c.u};
+  const words=n.split(/[\s,.\-]+/).filter(w=>w.length>=2);let best=null,bl=0;
+  for(const [k,arr] of KWL)for(const st of arr){const s2=normN(st);if(s2.length<2)continue;
+    if(words.some(w=>w.startsWith(s2)||(w.length>=4&&s2.startsWith(w)))&&s2.length>bl){best=k;bl=s2.length}}
+  let fromCat=null,fl=0;
+  for(const d of DEPTS)for(const c of catOf(d)){const cw=normN(c.n).split(/\s+/);
+    for(const w of words){const st=w.length<=4?w:w.slice(0,w.length-2);if(st.length<3)continue;
+      if(cw.some(x=>x.startsWith(st))&&st.length>fl){fromCat={k:d.k,u:c.u};fl=st.length}}}
+  if(fromCat&&fl>=bl)return fromCat;if(best)return{k:best,u:D[best].u};return fromCat}
 function rowHtml(c,no,d){const it=draft.items[keyOf(c.n,d.k)];const u=it?it.u:c.u;
   return `<div class="li ${it?'on':''}" data-n="${esc(c.n)}" data-u="${esc(u)}" data-k="${d.k}" data-own="${c.own?1:''}" style="--c:${d.c}">
    <span class="no">${no}</span><span class="nm">${esc(c.n)}${c.own?'<small> · своё</small>':''}</span>
@@ -263,7 +290,10 @@ function renderWrite(){let no=0;const html=[];
     if(query&&!rows.length)continue;
     html.push(`<div class="dept" id="d-${d.k}"><div class="gh"><i style="background:${d.c}"></i>${d.n}<span>${cnt?'выбрано '+cnt:''}</span></div>${rows.join('')}
      ${query?'':`<div class="own" data-add="${d.k}"><input placeholder="Другое в «${d.n}»…" maxlength="80" aria-label="Своё в ${d.n}"><select aria-label="Единица">${uOpts(d.u)}</select><button class="btn" type="button">Добавить</button></div>`}</div>`)}
-  $('sheet').innerHTML=html.join('')||`<div class="empty">Ничего не нашлось. Очисти поиск и добавь своё в нужном отделе.</div>`;
+  const qRaw=$('iSearch').value.trim();let top='';
+  if(qRaw&&!DEPTS.some(d=>catOf(d).some(c=>normN(c.n)===normN(qRaw)))){const g=guessDept(qRaw)||{k:'other',u:'шт'};
+    top=`<div class="card own auto" data-add="auto"><b class="ah">Добавить «${esc(qRaw)}» в список</b><select data-dk aria-label="Отдел">${DEPTS.map(d=>`<option value="${d.k}"${d.k===g.k?' selected':''}>${d.n}</option>`).join('')}</select><select data-un aria-label="Единица">${uOpts(g.u)}</select><button class="btn" type="button">Добавить</button><small class="hint">Отдел подобран автоматически — можно поменять</small></div>`}
+  $('sheet').innerHTML=top+(html.join('')||(top?'':`<div class="empty">Ничего не нашлось.</div>`));
   if(document.activeElement!==$('iNote'))$('iNote').value=draft.note||'';
   $('clear').classList.toggle('hidden',!dItems().length);dock()}
 function patch(el,dk){const tmp=document.createElement('div');
@@ -287,7 +317,7 @@ $('sheet').onclick=e=>{
 $('sheet').onchange=e=>{const s=e.target.closest('select[data-unit]');if(!s)return;const r=s.closest('.li');const it=draft.items[keyOf(r.dataset.n,r.dataset.k)];if(!it)return;
   const q=s.value==='г'&&it.u!=='г'?100:it.u==='г'&&s.value!=='г'?1:it.q;r.dataset.u=s.value;setQ(r,q,s.value)};
 $('sheet').onkeydown=e=>{const f=e.target.closest('[data-add]');if(f&&e.key==='Enter'&&e.target.matches('input')){e.preventDefault();addOwn(f)}};
-function addOwn(f){const inp=f.querySelector('input');const n=inp.value.trim().slice(0,80);if(!n)return;const dk=f.dataset.add;const u=f.querySelector('select').value;
+function addOwn(f){const auto=f.dataset.add==='auto';const inp=auto?$('iSearch'):f.querySelector('input');const n=inp.value.trim().slice(0,80);if(!n)return;const dk=auto?f.querySelector('[data-dk]').value:f.dataset.add;const u=f.querySelector(auto?'[data-un]':'select').value;if(auto)query='';
   const builtin=D[dk].s.some(x=>parse(x)[0].toLowerCase()===n.toLowerCase());
   if(!builtin&&!custom.some(x=>keyOf(x.n,x.d)===keyOf(n,dk))){custom.push({d:dk,n,u});LS.set('bz-cat',custom)}
   const k=keyOf(n,dk);if(!draft.items[k]){draft.items[k]={d:dk,n,q:u==='г'?100:1,u,at:Date.now()};saveDraft()}
@@ -298,6 +328,7 @@ $('clear').onclick=()=>{if($('clear').dataset.sure){draft={items:{},note:''};sav
 $('depts').innerHTML=DEPTS.map(d=>`<button class="chip" type="button" data-d="${d.k}"><i style="background:${d.c}"></i>${d.n}</button>`).join('');
 $('depts').onclick=e=>{const b=e.target.closest('[data-d]');if(b)$('d-'+b.dataset.d)?.scrollIntoView({behavior:'smooth',block:'start'})};
 $('iSearch').oninput=()=>{query=$('iSearch').value.trim().toLowerCase();renderWrite()};
+$('iSearch').onkeydown=e=>{if(e.key==='Enter'){const f=document.querySelector('[data-add="auto"]');if(f){e.preventDefault();addOwn(f)}}};
 
 /* ---------- отправка ---------- */
 function groups(items){return DEPTS.map(d=>({d,items:items.filter(i=>i.d===d.k).sort((a,b)=>(a.at||0)-(b.at||0))})).filter(g=>g.items.length)}
@@ -368,10 +399,14 @@ function renderBuy(){const v=$('vBuy');const cur=openId&&recv.find(x=>x.id===ope
      :`<div class="empty">Всё куплено. Можно домой!</div>`}</div>
    <div class="card addx"><b>Купил то, чего нет в списке?</b>
     <input id="xN" placeholder="Название, например: зелень" maxlength="80" aria-label="Название товара">
-    <div class="xr"><select id="xD" aria-label="Отдел">${DEPTS.map(d=>`<option value="${d.k}"${d.k==='other'?' selected':''}>${d.n}</option>`).join('')}</select></div>
+    <div class="xr"><select id="xD" aria-label="Отдел">${DEPTS.map(d=>`<option value="${d.k}"${d.k==='other'?' selected':''}>${d.n}</option>`).join('')}</select></div><small class="hint" id="xH"></small>
     <div class="xr"><input id="xQ" inputmode="decimal" placeholder="кол-во" value="1" aria-label="Количество"><select id="xU" aria-label="Единица">${uOpts('шт')}</select><input id="xP" inputmode="decimal" placeholder="цена за ед." aria-label="Цена за единицу"></div>
     <button class="btn" id="xAdd" type="button">Добавить в покупку</button></div>`;
   $('back').onclick=()=>{openId=null;renderBuy()};
+  let xManual=false;$('xD').onchange=()=>{xManual=true;$('xH').textContent='Отдел выбран вручную'};$('xU').onchange=()=>{xManual=xManual||'u'};
+  $('xN').oninput=()=>{const g=guessDept($('xN').value);if(!g){$('xH').textContent='';return}
+    if(xManual!==true){$('xD').value=g.k;$('xH').textContent='Отдел подобран: '+D[g.k].n+' — можно поменять'}
+    if(!xManual)$('xU').value=UNITS.includes(g.u)?g.u:'шт'};
   $('xAdd').onclick=()=>{const n=$('xN').value.trim().slice(0,80);if(!n){$('xN').focus();return}
     const q=parseFloat($('xQ').value.replace(',','.'))||1,p=parseFloat($('xP').value.replace(/\s/g,'').replace(',','.'))||0;
     cur.items.push({d:$('xD').value,n,q,u:$('xU').value,ex:1});const i=cur.items.length-1;cur.done[i]=1;cur.price=cur.price||{};if(p>0)cur.price[i]=p;
